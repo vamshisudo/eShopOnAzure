@@ -1,3 +1,4 @@
+
 trigger:
   branches:
     include:
@@ -25,6 +26,9 @@ steps:
 
   - script: dotnet --info
     displayName: 'Check .NET SDK'
+
+  - script: dotnet workload restore eShop.Web.slnf
+    displayName: 'Install required .NET workloads'
 
   - script: dotnet restore eShop.Web.slnf
     displayName: 'Restore dependencies'
