@@ -36,5 +36,20 @@ steps:
   - script: dotnet build eShop.Web.slnf --configuration $(buildConfiguration) --no-restore
     displayName: 'Build solution'
 
-  - script: dotnet test eShop.Web.slnf --configuration $(buildConfiguration) --no-build
+  - script: |
+      dotnet test eShop.Web.slnf \
+        --configuration $(buildConfiguration) \
+        --no-build \
+        --logger "trx" \
+        --results-directory "$(Agent.TempDirectory)/TestResults"
     displayName: 'Run tests'
+
+  - task: PublishTestResults@2
+    displayName: 'Publish test results'
+    inputs:
+      testResultsFormat: 'VSTest'
+      testResultsFiles: '**/*.trx'
+      searchFolder: '$(Agent.TempDirectory)/TestResults'
+      mergeTestResults: true
+      failTaskOnFailedTests: true
+    condition: succeededOrFailed()
