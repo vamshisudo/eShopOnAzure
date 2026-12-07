@@ -14,7 +14,7 @@ var appInsights = builder.ExecutionContext.IsPublishMode
 var redis = builder.AddRedis("redis");
 
 var serviceBus = builder.ExecutionContext.IsPublishMode
-    ? builder.AddAzureServiceBus("eventBus").AddTopic("eshop_event_bus")
+    ? builder.AddAzureServiceBus("eventBus").AddServiceBusTopic("eshop-event-bus", "eshop_event_bus")
     : builder.AddConnectionString("eventBus");
 
 var postgres = builder.AddPostgres("postgres")
@@ -105,9 +105,10 @@ if (useOpenAI)
         //   "SubscriptionId": "<your subscription ID>"
         //   "Location": "<location>"
         // }
-        openAI = builder.AddAzureOpenAI(openAIName)
-            .AddDeployment(new AzureOpenAIDeployment(chatModelName, "gpt-35-turbo", "0613"))
-            .AddDeployment(new AzureOpenAIDeployment(textEmbeddingName, "text-embedding-3-small", "1"));
+        var azureOpenAI = builder.AddAzureOpenAI(openAIName);
+        azureOpenAI.AddDeployment(chatModelName, "gpt-35-turbo", "0613");
+        azureOpenAI.AddDeployment(textEmbeddingName, "text-embedding-3-small", "1");
+        openAI = azureOpenAI;
     }
 
     catalogApi
