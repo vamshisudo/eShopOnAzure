@@ -101,3 +101,54 @@ steps:
       summaryFileLocation: '$(Agent.TempDirectory)/TestResults/Core/**/coverage.cobertura.xml'
       failIfCoverageEmpty: true
     condition: succeededOrFailed()
+
+  - script: |
+      python3 - <<'PY'
+      import glob
+      import os
+      import sys
+      import xml.etree.ElementTree as ET
+
+      results_dir = os.path.join(
+          os.environ["AGENT_TEMPDIRECTORY"],
+          "TestResults"
+      )
+
+      reports = glob.glob(
+          os.path.join(results_dir, "**", "coverage.cobertura.xml"),
+          recursive=True
+      )
+
+      if not reports:
+          print("ERROR: No Cobertura coverage reports found.")
+          sys.exit(1)
+
+      total_lines = 0
+      covered_lines = 0
+
+      for report in reports:
+          root = ET.parse(report).getroot()
+          total_lines += int(root.attrib["lines-valid"])
+          covered_lines += int(root.attrib["lines-covered"])
+
+      if total_lines == 0:
+          print("ERROR: No executable lines found.")
+          sys.exit(1)
+
+      coverage = (covered_lines / total_lines) * 100
+      threshold = float(os.environ["COVERAGE_THRESHOLD"])
+
+      print(f"Total lines: {total_lines}")
+      print(f"Covered lines: {covered_lines}")
+      print(f"Line coverage: {coverage:.2f}%")
+      print(f"Required coverage: {threshold:.2f}%")
+
+      if coverage < threshold:
+          print("FAILED: Code coverage is below the required threshold.")
+          sys.exit(1)
+
+      print("PASSED: Code coverage meets the required threshold.")
+      PY
+    displayName: 'Enforce 60% code coverage'
+    env:
+      COVERAGE_THRESHOLD: '60'
