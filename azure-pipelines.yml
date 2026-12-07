@@ -177,3 +177,26 @@ steps:
         --format table \
         .
     displayName: 'Trivy Security Scan'
+
+  # 1. Build and package the shared NuGet library
+  - task: DotNetCoreCLI@2
+    displayName: 'Pack Company.OrderManagement.Common'
+    inputs:
+      command: 'pack'
+      packagesToPack: 'packages/Company.OrderManagement.Common/Company.OrderManagement.Common.csproj'
+      configuration: 'Release'
+      packDirectory: '$(Build.ArtifactStagingDirectory)/nuget'
+
+  # 2. Authenticate with Azure Artifacts
+  - task: NuGetAuthenticate@1
+    displayName: 'Authenticate Azure Artifacts'
+
+  # 3. Publish package to private feed (main branch only)
+  - task: DotNetCoreCLI@2
+    displayName: 'Publish NuGet Package'
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    inputs:
+      command: 'push'
+      packagesToPush: '$(Build.ArtifactStagingDirectory)/nuget/*.nupkg'
+      nuGetFeedType: 'internal'
+      publishVstsFeed: 'Agent Marketplace/eShop-Packages'
