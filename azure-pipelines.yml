@@ -37,12 +37,31 @@ steps:
     displayName: 'Build solution'
 
   - script: |
-      dotnet test eShop.Web.slnf \
+      dotnet test tests/ClientApp.UnitTests/ClientApp.UnitTests.csproj \
         --configuration $(buildConfiguration) \
         --no-build \
         --logger "trx" \
-        --results-directory "$(Agent.TempDirectory)/TestResults"
-    displayName: 'Run tests'
+        --collect:"XPlat Code Coverage" \
+        --results-directory "$(Agent.TempDirectory)/TestResults/ClientApp"
+    displayName: 'Test ClientApp'
+
+  - script: |
+      dotnet test tests/Ordering.UnitTests/Ordering.UnitTests.csproj \
+        --configuration $(buildConfiguration) \
+        --no-build \
+        --logger "trx" \
+        --collect:"XPlat Code Coverage" \
+        --results-directory "$(Agent.TempDirectory)/TestResults/Ordering"
+    displayName: 'Test Ordering'
+
+  - script: |
+      dotnet test tests/Basket.UnitTests/Basket.UnitTests.csproj \
+        --configuration $(buildConfiguration) \
+        --no-build \
+        --logger "trx" \
+        --collect:"XPlat Code Coverage" \
+        --results-directory "$(Agent.TempDirectory)/TestResults/Basket"
+    displayName: 'Test Basket'
 
   - task: PublishTestResults@2
     displayName: 'Publish test results'
@@ -52,4 +71,11 @@ steps:
       searchFolder: '$(Agent.TempDirectory)/TestResults'
       mergeTestResults: true
       failTaskOnFailedTests: true
+    condition: succeededOrFailed()
+
+  - task: PublishCodeCoverageResults@2
+    displayName: 'Publish code coverage'
+    inputs:
+      summaryFileLocation: '$(Agent.TempDirectory)/TestResults/**/coverage.cobertura.xml'
+      failIfCoverageEmpty: true
     condition: succeededOrFailed()
