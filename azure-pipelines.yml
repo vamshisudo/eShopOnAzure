@@ -163,3 +163,17 @@ steps:
     displayName: 'Enforce 40% core code coverage'
     env:
       COVERAGE_THRESHOLD: '40'
+
+  # Security scanning using Trivy
+  - script: |
+      echo "Installing Trivy..."
+      curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.77.0
+
+      echo "Running Trivy filesystem security scan..."
+      trivy fs \
+        --scanners vuln,misconfig,secret \
+        --severity HIGH,CRITICAL \
+        --exit-code 0 \
+        --format table \
+        .
+    displayName: 'Trivy Security Scan'
