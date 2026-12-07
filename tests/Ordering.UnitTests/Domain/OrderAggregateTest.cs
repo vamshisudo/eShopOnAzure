@@ -175,4 +175,127 @@ public class OrderAggregateTest
         //Assert
         Assert.AreEqual(fakeOrder.DomainEvents.Count, expectedResult);
     }
+
+    [TestMethod]
+    public void Add_duplicate_order_item_adds_units_and_keeps_highest_discount()
+    {
+        var order = CreateOrder();
+
+        order.AddOrderItem(1, "cup", 10m, 1m, "cup.png", 2);
+        order.AddOrderItem(1, "cup", 10m, 3m, "cup.png", 1);
+
+        var item = order.OrderItems.Single();
+        Assert.AreEqual(3, item.Units);
+        Assert.AreEqual(3m, item.Discount);
+        Assert.AreEqual(30m, order.GetTotal());
+    }
+
+    [TestMethod]
+    public void Awaiting_validation_transition_only_applies_from_submitted()
+    {
+        var order = CreateOrder();
+        order.AddOrderItem(1, "cup", 10m, 0m, "cup.png");
+
+        order.SetAwaitingValidationStatus();
+        order.SetAwaitingValidationStatus();
+
+        Assert.AreEqual(OrderStatus.AwaitingValidation, order.OrderStatus);
+        Assert.AreEqual(2, order.DomainEvents.Count);
+    }
+
+    [TestMethod]
+    public void Stock_confirmation_only_applies_after_validation()
+    {
+        var order = CreateOrder();
+
+        order.SetStockConfirmedStatus();
+        Assert.AreEqual(OrderStatus.Submitted, order.OrderStatus);
+
+        order.SetAwaitingValidationStatus();
+        order.SetStockConfirmedStatus();
+
+        Assert.AreEqual(OrderStatus.StockConfirmed, order.OrderStatus);
+        Assert.AreEqual("All the items were confirmed with available stock.", order.Description);
+    }
+
+    [TestMethod]
+    public void Payment_only_applies_after_stock_confirmation()
+    {
+        var order = CreateOrder();
+
+        order.SetPaidStatus();
+        Assert.AreEqual(OrderStatus.Submitted, order.OrderStatus);
+
+        order.SetAwaitingValidationStatus();
+        order.SetStockConfirmedStatus();
+        order.SetPaidStatus();
+
+        Assert.AreEqual(OrderStatus.Paid, order.OrderStatus);
+        Assert.IsTrue(order.Description.Contains("American Bank", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void Shipped_status_requires_paid_order()
+    {
+        var order = CreateOrder();
+
+        Assert.ThrowsException<OrderingDomainException>(() => order.SetShippedStatus());
+
+        order.SetAwaitingValidationStatus();
+        order.SetStockConfirmedStatus();
+        order.SetPaidStatus();
+        order.SetShippedStatus();
+
+        Assert.AreEqual(OrderStatus.Shipped, order.OrderStatus);
+        Assert.AreEqual("The order was shipped.", order.Description);
+    }
+
+    [TestMethod]
+    public void Paid_and_shipped_orders_cannot_be_cancelled()
+    {
+        var paidOrder = CreateOrder();
+        paidOrder.SetAwaitingValidationStatus();
+        paidOrder.SetStockConfirmedStatus();
+        paidOrder.SetPaidStatus();
+
+        Assert.ThrowsException<OrderingDomainException>(() => paidOrder.SetCancelledStatus());
+
+        paidOrder.SetShippedStatus();
+        Assert.ThrowsException<OrderingDomainException>(() => paidOrder.SetCancelledStatus());
+    }
+
+    [TestMethod]
+    public void Cancellation_after_stock_rejection_lists_rejected_products()
+    {
+        var order = CreateOrder();
+        order.AddOrderItem(7, "cup", 10m, 0m, "cup.png");
+        order.AddOrderItem(8, "plate", 12m, 0m, "plate.png");
+        order.SetAwaitingValidationStatus();
+
+        order.SetCancelledStatusWhenStockIsRejected([8]);
+
+        Assert.AreEqual(OrderStatus.Cancelled, order.OrderStatus);
+        Assert.AreEqual("The product items don't have stock: (plate).", order.Description);
+    }
+
+    [TestMethod]
+    public void Payment_method_verification_updates_buyer_and_payment_ids()
+    {
+        var order = CreateOrder();
+
+        order.SetPaymentMethodVerified(17, 29);
+
+        Assert.AreEqual(17, order.BuyerId);
+        Assert.AreEqual(29, order.PaymentId);
+    }
+
+    private static Order CreateOrder() => new(
+        "buyer-id",
+        "buyer-name",
+        new Address("street", "city", "state", "country", "zipcode"),
+        1,
+        "123456789012",
+        "123",
+        "buyer-name",
+        DateTime.UtcNow.AddYears(1));
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[Basket.API]*,[Catalog.API]*,[Ordering.API]*,[Ordering.Domain]*,[Ordering.Infrastructure]*</Include>
+          <ExcludeByFile>**/obj/**/*.cs,**/Migrations/**/*.cs,**/*ModelSnapshot.cs</ExcludeByFile>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

@@ -1,5 +1,6 @@
 ﻿namespace eShop.Ordering.UnitTests.Domain.SeedWork;
 
+[TestClass]
 public class ValueObjectTests
 {
     public ValueObjectTests()
@@ -25,6 +26,27 @@ public class ValueObjectTests
 
         // Assert
         Assert.IsFalse(result, reason);
+    }
+
+    [TestMethod]
+    public void GetCopyReturnsAnEqualButDistinctInstance()
+    {
+        var copy = APrettyValueObject.GetCopy();
+
+        Assert.AreNotSame(APrettyValueObject, copy);
+        Assert.AreEqual(APrettyValueObject, copy);
+    }
+
+    [TestMethod]
+    public void EqualValueObjectsHaveTheSameHashCode()
+    {
+        var other = new ValueObjectA(
+            1,
+            "2",
+            Guid.Parse("97ea43f0-6fef-4fb7-8c67-9114a7ff6ec0"),
+            new ComplexObject(2, "3"));
+
+        Assert.AreEqual(APrettyValueObject.GetHashCode(), other.GetHashCode());
     }
 
     private static readonly ValueObject APrettyValueObject = new ValueObjectA(1, "2", Guid.Parse("97ea43f0-6fef-4fb7-8c67-9114a7ff6ec0"), new ComplexObject(2, "3"));

@@ -51,7 +51,8 @@ steps:
         --no-build \
         --logger "trx" \
         --collect:"XPlat Code Coverage" \
-        --results-directory "$(Agent.TempDirectory)/TestResults/Ordering"
+        --settings coverage.runsettings \
+        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Ordering.UnitTests"
     displayName: 'Test Ordering'
 
   - script: |
@@ -60,8 +61,29 @@ steps:
         --no-build \
         --logger "trx" \
         --collect:"XPlat Code Coverage" \
-        --results-directory "$(Agent.TempDirectory)/TestResults/Basket"
+        --settings coverage.runsettings \
+        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Basket.UnitTests"
     displayName: 'Test Basket'
+
+  - script: |
+      dotnet test tests/Ordering.FunctionalTests/Ordering.FunctionalTests.csproj \
+        --configuration $(buildConfiguration) \
+        --no-build \
+        --logger "trx" \
+        --collect:"XPlat Code Coverage" \
+        --settings coverage.runsettings \
+        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Ordering.FunctionalTests"
+    displayName: 'Test Ordering API'
+
+  - script: |
+      dotnet test tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj \
+        --configuration $(buildConfiguration) \
+        --no-build \
+        --logger "trx" \
+        --collect:"XPlat Code Coverage" \
+        --settings coverage.runsettings \
+        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Catalog.FunctionalTests"
+    displayName: 'Test Catalog API'
 
   - task: PublishTestResults@2
     displayName: 'Publish test results'
@@ -76,6 +98,6 @@ steps:
   - task: PublishCodeCoverageResults@2
     displayName: 'Publish code coverage'
     inputs:
-      summaryFileLocation: '$(Agent.TempDirectory)/TestResults/**/coverage.cobertura.xml'
+      summaryFileLocation: '$(Agent.TempDirectory)/TestResults/Core/**/coverage.cobertura.xml'
       failIfCoverageEmpty: true
     condition: succeededOrFailed()
