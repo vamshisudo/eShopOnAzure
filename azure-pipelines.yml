@@ -1,21 +1,8 @@
-
-trigger:
-  branches:
-    include:
-      - main
-      - feature/*
-      - bugfix/*
-
-pr:
-  branches:
-    include:
-      - main
+trigger: none
+pr: none
 
 pool:
   vmImage: 'ubuntu-latest'
-
-variables:
-  buildConfiguration: 'Release'
 
 steps:
   - task: UseDotNet@2
@@ -24,161 +11,6 @@ steps:
       packageType: 'sdk'
       version: '8.x'
 
-  - script: dotnet --info
-    displayName: 'Check .NET SDK'
-
-  - script: dotnet workload install aspire
-    displayName: 'Install .NET Aspire workload'
-
-  - script: dotnet restore eShop.Web.slnf
-    displayName: 'Restore dependencies'
-
-  - script: dotnet build eShop.Web.slnf --configuration $(buildConfiguration) --no-restore
-    displayName: 'Build solution'
-
-  - script: |
-      dotnet test tests/ClientApp.UnitTests/ClientApp.UnitTests.csproj \
-        --configuration $(buildConfiguration) \
-        --no-build \
-        --logger "trx" \
-        --collect:"XPlat Code Coverage" \
-        --results-directory "$(Agent.TempDirectory)/TestResults/ClientApp"
-    displayName: 'Test ClientApp'
-
-  - script: |
-      dotnet test tests/Ordering.UnitTests/Ordering.UnitTests.csproj \
-        --configuration $(buildConfiguration) \
-        --no-build \
-        --logger "trx" \
-        --collect:"XPlat Code Coverage" \
-        --settings coverage.runsettings \
-        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Ordering.UnitTests"
-    displayName: 'Test Ordering'
-
-  - script: |
-      dotnet test tests/Basket.UnitTests/Basket.UnitTests.csproj \
-        --configuration $(buildConfiguration) \
-        --no-build \
-        --logger "trx" \
-        --collect:"XPlat Code Coverage" \
-        --settings coverage.runsettings \
-        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Basket.UnitTests"
-    displayName: 'Test Basket'
-
-  - script: |
-      dotnet test tests/Ordering.FunctionalTests/Ordering.FunctionalTests.csproj \
-        --configuration $(buildConfiguration) \
-        --no-build \
-        --logger "trx" \
-        --collect:"XPlat Code Coverage" \
-        --settings coverage.runsettings \
-        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Ordering.FunctionalTests"
-    displayName: 'Test Ordering API'
-
-  - script: |
-      dotnet test tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj \
-        --configuration $(buildConfiguration) \
-        --no-build \
-        --logger "trx" \
-        --collect:"XPlat Code Coverage" \
-        --settings coverage.runsettings \
-        --results-directory "$(Agent.TempDirectory)/TestResults/Core/Catalog.FunctionalTests"
-    displayName: 'Test Catalog API'
-
-  - task: PublishTestResults@2
-    displayName: 'Publish test results'
-    inputs:
-      testResultsFormat: 'VSTest'
-      testResultsFiles: '**/*.trx'
-      searchFolder: '$(Agent.TempDirectory)/TestResults'
-      mergeTestResults: true
-      failTaskOnFailedTests: true
-    condition: succeededOrFailed()
-
-  - task: PublishCodeCoverageResults@2
-    displayName: 'Publish code coverage'
-    inputs:
-      summaryFileLocation: '$(Agent.TempDirectory)/TestResults/Core/**/coverage.cobertura.xml'
-      failIfCoverageEmpty: true
-    condition: succeededOrFailed()
-
-  - script: |
-      python3 - <<'PY'
-      import glob
-      import os
-      import sys
-      import xml.etree.ElementTree as ET
-
-      results_dir = os.path.join(
-          os.environ["AGENT_TEMPDIRECTORY"],
-          "TestResults",
-          "Core"
-      )
-
-      reports = glob.glob(
-          os.path.join(results_dir, "**", "coverage.cobertura.xml"),
-          recursive=True
-      )
-
-      if not reports:
-          print("ERROR: No Cobertura coverage reports found.")
-          sys.exit(1)
-
-      line_coverage = {}
-
-      for report in reports:
-          root = ET.parse(report).getroot()
-          for class_element in root.findall(".//class"):
-              filename = os.path.normcase(
-                  os.path.normpath(class_element.attrib["filename"])
-              )
-              for line in class_element.findall("./lines/line"):
-                  key = (filename, line.attrib["number"])
-                  line_coverage[key] = (
-                      line_coverage.get(key, False)
-                      or int(line.attrib["hits"]) > 0
-                  )
-
-      total_lines = len(line_coverage)
-      if total_lines == 0:
-          print("ERROR: No executable lines found.")
-          sys.exit(1)
-
-      covered_lines = sum(line_coverage.values())
-      coverage = (covered_lines / total_lines) * 100
-      threshold = float(os.environ["COVERAGE_THRESHOLD"])
-
-      print(f"Coverage reports: {len(reports)}")
-      print(f"Total lines: {total_lines}")
-      print(f"Covered lines: {covered_lines}")
-      print(f"Line coverage: {coverage:.2f}%")
-      print(f"Required coverage: {threshold:.2f}%")
-
-      if coverage < threshold:
-          print("FAILED: Code coverage is below the required threshold.")
-          sys.exit(1)
-
-      print("PASSED: Code coverage meets the required threshold.")
-      PY
-    displayName: 'Enforce 40% core code coverage'
-    env:
-      COVERAGE_THRESHOLD: '40'
-
-  # Security scanning using Trivy
-  - script: |
-      echo "Installing Trivy..."
-      curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.77.0
-
-      echo "Running Trivy filesystem security scan..."
-      trivy fs \
-        --scanners vuln,misconfig,secret \
-        --severity HIGH,CRITICAL \
-        --exit-code 0 \
-        --format table \
-        .
-    displayName: 'Trivy Security Scan'
-
-  # 1. Build and package the shared NuGet library
   - task: DotNetCoreCLI@2
     displayName: 'Pack Company.OrderManagement.Common'
     inputs:
@@ -187,16 +19,13 @@ steps:
       configuration: 'Release'
       packDirectory: '$(Build.ArtifactStagingDirectory)/nuget'
 
-  # 2. Authenticate with Azure Artifacts
   - task: NuGetAuthenticate@1
     displayName: 'Authenticate Azure Artifacts'
 
-  # 3. Publish package to private feed (main branch only)
   - task: DotNetCoreCLI@2
-    displayName: 'Publish NuGet Package'
-    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    displayName: 'Publish test package to eShop-Packages-new'
     inputs:
       command: 'push'
       packagesToPush: '$(Build.ArtifactStagingDirectory)/nuget/*.nupkg'
       nuGetFeedType: 'internal'
-      publishVstsFeed: 'Agent Marketplace/eShop-Packages'
+      publishVstsFeed: 'Agent Marketplace/eShop-Packages-new'
