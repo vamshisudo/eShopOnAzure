@@ -4,7 +4,7 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <AspnetVersion>8.0.7</AspnetVersion>
     <MicrosoftExtensionsVersion>8.7.0</MicrosoftExtensionsVersion>
-    <EfVersion>8.0.8</EfVersion>
+    <EfVersion>10.0.15</EfVersion>
     <AspireVersion>13.6.5</AspireVersion>
     <AspireUnstablePackagesVersion>8.0.0-preview.8.24258.2</AspireUnstablePackagesVersion>
     <ServiceDiscoveryVersion>8.2.2</ServiceDiscoveryVersion>
