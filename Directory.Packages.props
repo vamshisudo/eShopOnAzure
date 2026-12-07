@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AspnetVersion>8.0.7</AspnetVersion>
+    <AspnetVersion>8.0.34</AspnetVersion>
     <MicrosoftExtensionsVersion>8.7.0</MicrosoftExtensionsVersion>
     <EfVersion>8.0.8</EfVersion>
     <AspireVersion>13.6.5</AspireVersion>
