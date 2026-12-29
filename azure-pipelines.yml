@@ -200,12 +200,9 @@ steps:
       import os
       import xml.etree.ElementTree as ET
 
-      username = os.environ["GH_PACKAGES_USER"]
-      token = os.environ["GH_PACKAGES_TOKEN"]
-
       root = ET.Element("configuration")
-
       sources = ET.SubElement(root, "packageSources")
+
       ET.SubElement(
           sources,
           "add",
@@ -216,31 +213,30 @@ steps:
       credentials = ET.SubElement(root, "packageSourceCredentials")
       github = ET.SubElement(credentials, "github")
 
-      ET.SubElement(github, "add", key="Username", value=username)
-      ET.SubElement(
-          github,
-          "add",
-          key="ClearTextPassword",
-          value=token
+      ET.SubElement(github, "add", key="Username",
+                    value=os.environ["GH_PACKAGES_USER"])
+      ET.SubElement(github, "add", key="ClearTextPassword",
+                    value=os.environ["GH_PACKAGES_TOKEN"])
+
+      path = os.environ["CONFIG_PATH"]
+      ET.ElementTree(root).write(
+          path, encoding="utf-8", xml_declaration=True
       )
+      os.chmod(path, 0o600)
 
-      config_path = os.environ["CONFIG_PATH"]
-
-      tree = ET.ElementTree(root)
-      tree.write(config_path, encoding="utf-8", xml_declaration=True)
-      os.chmod(config_path, 0o600)
-
-      print("GitHub Packages NuGet source configured.")
+      print("NuGet configuration generated.")
       PY
 
-      echo "Publishing NuGet package..."
+      echo "Publishing package to GitHub Packages..."
 
       dotnet nuget push "$(Build.ArtifactStagingDirectory)"/nuget/*.nupkg \
-        --source github \
-        --configfile "$CONFIG" \
+        --source "https://nuget.pkg.github.com/vamshisudo/index.json" \
+        --api-key "$GH_PACKAGES_TOKEN" \
         --skip-duplicate
 
       echo "Package publishing completed."
+
+      rm -f "$CONFIG"
 
     displayName: 'Publish NuGet Package to GitHub Packages'
     condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
